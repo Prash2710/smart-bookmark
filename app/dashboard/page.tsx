@@ -10,9 +10,18 @@ export default function Dashboard() {
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(true)
 
-  // AUTH CHECK FIRST
+  // AUTH + OAUTH HANDLING
   useEffect(() => {
-    const checkSession = async () => {
+    const init = async () => {
+
+      // 🔥 IMPORTANT: handle Google OAuth redirect on Vercel
+      try {
+        await supabase.auth.exchangeCodeForSession(window.location.href)
+      } catch (err) {
+        // ignore if not coming from OAuth redirect
+      }
+
+      // check session after exchange
       const { data: { session } } = await supabase.auth.getSession()
 
       if (!session) {
@@ -21,10 +30,11 @@ export default function Dashboard() {
       }
 
       setUser(session.user)
+
       await fetchBookmarks()
       setLoading(false)
 
-      // realtime
+      // realtime subscription
       const channel = supabase
         .channel('bookmarks-realtime')
         .on(
@@ -39,7 +49,7 @@ export default function Dashboard() {
       }
     }
 
-    checkSession()
+    init()
   }, [])
 
   // FETCH BOOKMARKS
@@ -82,11 +92,11 @@ export default function Dashboard() {
     window.location.replace('/')
   }
 
-  // BLOCK UI UNTIL AUTH CHECK
+  // LOADING SCREEN
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center">
-        <p>Checking session...</p>
+        <p>Loading dashboard...</p>
       </div>
     )
   }
